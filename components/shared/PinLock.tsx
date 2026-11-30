@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Lock } from "lucide-react";
@@ -15,13 +15,23 @@ async function hashPin(pin: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function PinLockScreen({ onUnlock }: { onUnlock: () => void }) {
+function pinKey(userId: string) {
+  return `farmbook_pin_${userId}`;
+}
+
+export function PinLockScreen({
+  userId,
+  onUnlock,
+}: {
+  userId: string;
+  onUnlock: () => void;
+}) {
   const t = useTranslations("auth");
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
 
   const handleUnlock = async () => {
-    const storedHash = localStorage.getItem("farmbook_pin_hash");
+    const storedHash = localStorage.getItem(pinKey(userId));
     if (!storedHash) {
       onUnlock();
       return;
@@ -66,18 +76,40 @@ export function PinLockScreen({ onUnlock }: { onUnlock: () => void }) {
 }
 
 export function PinLockProvider({ children }: { children: React.ReactNode }) {
-  const [locked, setLocked] = useState(true);
+  const [locked, setLocked] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
   const [hasPin, setHasPin] = useState(false);
 
   useEffect(() => {
-    const pinHash = localStorage.getItem("farmbook_pin_hash");
-    setHasPin(!!pinHash);
-    if (!pinHash) setLocked(false);
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      const id = data.user?.id ?? null;
+      setUserId(id);
+      if (!id) {
+        setHasPin(false);
+        setLocked(false);
+        return;
+      }
+      const pinHash = localStorage.getItem(pinKey(id));
+      setHasPin(!!pinHash);
+      setLocked(!!pinHash);
+    });
   }, []);
 
-  if (hasPin && locked) {
-    return <PinLockScreen onUnlock={() => setLocked(false)} />;
+  if (hasPin && locked && userId) {
+    return (
+      <PinLockScreen userId={userId} onUnlock={() => setLocked(false)} />
+    );
   }
 
   return <>{children}</>;
+}
+
+export async function saveLocalPin(userId: string, pin: string) {
+  const hash = await hashPin(pin);
+  localStorage.setItem(pinKey(userId), hash);
+}
+
+export function clearLocalPin(userId: string) {
+  localStorage.removeItem(pinKey(userId));
 }

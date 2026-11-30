@@ -1,21 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { savePinHash } from "@/lib/actions/auth";
+import { createClient } from "@/lib/supabase/client";
+import { saveLocalPin } from "@/components/shared/PinLock";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lock } from "lucide-react";
-
-async function hashPin(pin: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(pin);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 export default function PinSetupPage() {
   const t = useTranslations("auth");
@@ -24,23 +17,23 @@ export default function PinSetupPage() {
   const [confirmPin, setConfirmPin] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    createClient()
+      .auth.getUser()
+      .then(({ data }) => setUserId(data.user?.id ?? null));
+  }, []);
 
   const handleSave = async () => {
-    if (pin.length !== 4) return;
+    if (pin.length !== 4 || !userId) return;
     if (pin !== confirmPin) {
       setError(t("pinMismatch"));
       return;
     }
     setLoading(true);
-    const hash = await hashPin(pin);
-    localStorage.setItem("farmbook_pin_hash", hash);
-    await savePinHash(hash);
+    await saveLocalPin(userId, pin);
     setLoading(false);
-    router.push("/");
-    router.refresh();
-  };
-
-  const handleSkip = async () => {
     router.push("/");
     router.refresh();
   };
@@ -52,7 +45,6 @@ export default function PinSetupPage() {
       </div>
       <h1 className="text-2xl font-bold mb-2">{t("pinTitle")}</h1>
       <p className="text-muted text-sm mb-8 text-center">{t("pinSubtitle")}</p>
-
       <div className="w-full max-w-sm space-y-4">
         <div>
           <Label htmlFor="pin">{t("pinEnter")}</Label>
@@ -74,9 +66,7 @@ export default function PinSetupPage() {
             inputMode="numeric"
             maxLength={4}
             value={confirmPin}
-            onChange={(e) =>
-              setConfirmPin(e.target.value.replace(/\D/g, ""))
-            }
+            onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
             className="mt-2 text-2xl text-center tracking-[0.5em]"
           />
         </div>
@@ -89,7 +79,14 @@ export default function PinSetupPage() {
         >
           {t("continue")}
         </Button>
-        <Button variant="ghost" className="w-full" onClick={handleSkip}>
+        <Button
+          variant="ghost"
+          className="w-full"
+          onClick={() => {
+            router.push("/");
+            router.refresh();
+          }}
+        >
           {t("pinSkip")}
         </Button>
       </div>

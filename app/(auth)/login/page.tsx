@@ -1,125 +1,42 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { createClient } from "@/lib/supabase/client";
-import { completeProfile, devBypassLogin } from "@/lib/actions/auth";
+import { signIn } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LanguageToggle } from "@/components/shared/LanguageToggle";
-import { Sprout } from "lucide-react";
-import type { Locale } from "@/lib/types";
-
-const DEV_AUTH_BYPASS =
-  process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === "true";
-const DEV_OTP = process.env.NEXT_PUBLIC_DEV_OTP ?? "123456";
-
-type Step = "phone" | "otp" | "setup";
+import { Sprout, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
   const t = useTranslations("auth");
   const tCommon = useTranslations("common");
   const router = useRouter();
-  const supabase = createClient();
+  const searchParams = useSearchParams();
+  const next = searchParams.get("next") || "/";
 
-  const [step, setStep] = useState<Step>("phone");
-  const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState("");
-  const [name, setName] = useState("");
-  const [language, setLanguage] = useState<Locale>("gu");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const phoneDigits = phone.replace(/\D/g, "");
-  const isPhoneValid = phoneDigits.length === 10;
-
-  const formatPhone = (p: string) => {
-    const digits = p.replace(/\D/g, "");
-    return digits.startsWith("91") ? `+${digits}` : `+91${digits}`;
-  };
-
-  const sendOtp = async () => {
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError("");
-
-    if (DEV_AUTH_BYPASS) {
-      setLoading(false);
-      setStep("otp");
-      return;
-    }
-
-    const { error } = await supabase.auth.signInWithOtp({
-      phone: formatPhone(phone),
-    });
-    setLoading(false);
-    if (error) {
-      setError(error.message);
-    } else {
-      setStep("otp");
-    }
-  };
-
-  const verifyOtp = async () => {
-    setLoading(true);
-    setError("");
-
-    if (DEV_AUTH_BYPASS) {
-      const result = await devBypassLogin(phone, otp);
-      setLoading(false);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      if (result.needsSetup) {
-        setStep("setup");
-      } else {
-        router.push("/");
-        router.refresh();
-      }
-      return;
-    }
-
-    const { data, error } = await supabase.auth.verifyOtp({
-      phone: formatPhone(phone),
-      token: otp,
-      type: "sms",
-    });
-    setLoading(false);
-    if (error) {
-      setError(error.message);
-      return;
-    }
-
-    const { data: owner } = await supabase
-      .from("owners")
-      .select("name")
-      .eq("id", data.user?.id ?? "")
-      .single();
-
-    if (!owner?.name) {
-      setStep("setup");
-    } else {
-      router.push("/");
-      router.refresh();
-    }
-  };
-
-  const handleSetup = async () => {
-    if (!name.trim()) return;
-    setLoading(true);
-    const result = await completeProfile({
-      name: name.trim(),
-      preferred_language: language,
-    });
+    const result = await signIn({ email, password });
     setLoading(false);
     if (result.error) {
       setError(result.error);
-    } else {
-      router.push("/pin");
-      router.refresh();
+      return;
     }
+    router.push(next.startsWith("/") ? next : "/");
+    router.refresh();
   };
 
   return (
@@ -127,137 +44,65 @@ export default function LoginPage() {
       <div className="flex justify-end p-4">
         <LanguageToggle />
       </div>
-
       <div className="flex-1 flex flex-col items-center justify-center px-6 pb-12">
         <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-6">
           <Sprout className="h-8 w-8 text-primary" />
         </div>
-        <h1 className="text-2xl font-bold mb-8">{tCommon("appName")}</h1>
+        <h1 className="text-2xl font-bold mb-2">{tCommon("appName")}</h1>
+        <p className="text-muted mb-8">{t("login")}</p>
 
-        {step === "phone" && (
-          <form
-            className="w-full max-w-sm space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (isPhoneValid && !loading) sendOtp();
-            }}
-          >
-            <div>
-              <Label htmlFor="phone">{t("phoneLabel")}</Label>
-              <Input
-                id="phone"
-                type="tel"
-                inputMode="numeric"
-                placeholder={t("phonePlaceholder")}
-                value={phone}
-                onChange={(e) =>
-                  setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
-                }
-                className="mt-2 text-lg"
-              />
-            </div>
-            {DEV_AUTH_BYPASS && (
-              <p className="text-sm text-muted text-center bg-secondary/10 rounded-lg p-3">
-                Dev mode — any 10-digit number, OTP: <strong>{DEV_OTP}</strong>
-              </p>
-            )}
-            {error && <p className="text-danger text-sm">{error}</p>}
-            <Button
-              type="submit"
-              className="w-full"
-              size="lg"
-              disabled={loading || !isPhoneValid}
-            >
-              {t("sendOtp")}
-            </Button>
-          </form>
-        )}
-
-        {step === "otp" && (
-          <div className="w-full max-w-sm space-y-4">
-            <div>
-              <Label htmlFor="otp">{t("otpLabel")}</Label>
-              <Input
-                id="otp"
-                type="text"
-                inputMode="numeric"
-                placeholder={t("otpPlaceholder")}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                className="mt-2 text-lg tracking-widest"
-                maxLength={6}
-              />
-            </div>
-            {DEV_AUTH_BYPASS && (
-              <p className="text-sm text-muted text-center bg-secondary/10 rounded-lg p-3">
-                Dev mode — use OTP: <strong>{DEV_OTP}</strong>
-              </p>
-            )}
-            {error && <p className="text-danger text-sm">{error}</p>}
-            <Button
-              className="w-full"
-              size="lg"
-              onClick={verifyOtp}
-              disabled={loading || otp.length < (DEV_AUTH_BYPASS ? 4 : 6)}
-            >
-              {t("verifyOtp")}
-            </Button>
-            <Button
-              variant="ghost"
-              className="w-full"
-              onClick={() => setStep("phone")}
-            >
-              {tCommon("back")}
-            </Button>
+        <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4">
+          <div>
+            <Label htmlFor="email">{t("emailLabel")}</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-2"
+              required
+            />
           </div>
-        )}
-
-        {step === "setup" && (
-          <div className="w-full max-w-sm space-y-4">
-            <div className="text-center mb-4">
-              <h2 className="text-xl font-bold">{t("setupTitle")}</h2>
-              <p className="text-muted text-sm mt-1">{t("setupSubtitle")}</p>
-            </div>
-            <div>
-              <Label htmlFor="name">{t("nameLabel")}</Label>
+          <div>
+            <Label htmlFor="password">{t("passwordLabel")}</Label>
+            <div className="relative mt-2">
               <Input
-                id="name"
-                placeholder={t("namePlaceholder")}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="mt-2"
+                id="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
               />
+              <button
+                type="button"
+                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-10 min-w-10 flex items-center justify-center text-muted"
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? t("hidePassword") : t("showPassword")}
+              >
+                {showPassword ? (
+                  <EyeOff className="h-5 w-5" />
+                ) : (
+                  <Eye className="h-5 w-5" />
+                )}
+              </button>
             </div>
-            <div>
-              <Label>{t("languageLabel")}</Label>
-              <div className="flex gap-2 mt-2">
-                <Button
-                  variant={language === "gu" ? "default" : "outline"}
-                  onClick={() => setLanguage("gu")}
-                  className="flex-1"
-                >
-                  {tCommon("languageGu")}
-                </Button>
-                <Button
-                  variant={language === "en" ? "default" : "outline"}
-                  onClick={() => setLanguage("en")}
-                  className="flex-1"
-                >
-                  {tCommon("languageEn")}
-                </Button>
-              </div>
-            </div>
-            {error && <p className="text-danger text-sm">{error}</p>}
-            <Button
-              className="w-full"
-              size="lg"
-              onClick={handleSetup}
-              disabled={loading || !name.trim()}
-            >
-              {t("continue")}
-            </Button>
           </div>
-        )}
+          {error && <p className="text-danger text-sm">{error}</p>}
+          <Button type="submit" className="w-full" size="lg" disabled={loading}>
+            {loading ? tCommon("loading") : t("login")}
+          </Button>
+          <div className="flex flex-col gap-2 text-center text-sm">
+            <Link href="/forgot-password" className="text-primary">
+              {t("forgotPassword")}
+            </Link>
+            <Link href="/signup" className="text-muted">
+              {t("needAccount")}
+            </Link>
+          </div>
+        </form>
       </div>
     </div>
   );

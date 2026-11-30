@@ -7,7 +7,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { createAdvance } from "@/lib/actions/advances";
-import { enqueueOfflineAction } from "@/lib/offline/db";
 import { useOfflineStore } from "@/lib/offline/store";
 import { toISODate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -59,15 +58,10 @@ export function AdvanceFormSheet({
     };
 
     if (!isOnline) {
-      await enqueueOfflineAction({
-        id: crypto.randomUUID(),
-        type: "advance",
-        action: "create",
-        payload,
-      });
-    } else {
-      await createAdvance(payload);
+      setLoading(false);
+      return;
     }
+    await createAdvance(payload);
 
     setLoading(false);
     reset();

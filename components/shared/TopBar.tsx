@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { LanguageToggle } from "./LanguageToggle";
+import { MobileMenu } from "./AppNav";
 import { useOfflineStore } from "@/lib/offline/store";
 import { cn } from "@/lib/utils";
 
@@ -21,10 +22,11 @@ export function TopBar({ title, rightAction }: TopBarProps) {
           {t("offline")}
         </div>
       )}
-      <div className="flex items-center justify-between px-4 py-3 min-h-14">
-        <h1 className="text-xl font-bold text-foreground truncate flex-1">
-          {title}
-        </h1>
+      <div className="flex items-center justify-between px-4 py-3 min-h-14 gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <MobileMenu />
+          <h1 className="text-xl font-bold text-foreground truncate">{title}</h1>
+        </div>
         <div className="flex items-center gap-2">
           {(isSyncing || queueCount > 0) && (
             <div

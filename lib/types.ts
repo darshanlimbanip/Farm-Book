@@ -10,12 +10,25 @@ export type ExpenseCategory =
   | "labor_other"
   | "misc";
 
+export type MembershipRole = "owner" | "manager" | "accountant";
+
 export interface Owner {
   id: string;
-  phone: string;
+  phone: string | null;
+  email?: string | null;
   name: string | null;
   preferred_language: Locale;
   pin_hash: string | null;
+  created_at: string;
+  default_farm_id?: string | null;
+}
+
+export interface Membership {
+  id: string;
+  user_id: string;
+  business_id: string;
+  role: MembershipRole;
+  status: "active" | "invited" | "revoked";
   created_at: string;
 }
 
@@ -25,6 +38,16 @@ export interface Farm {
   name: string;
   location_text: string;
   acres: number;
+  created_at: string;
+  is_archived?: boolean;
+  archived_at?: string | null;
+}
+
+export interface LabourCategory {
+  id: string;
+  owner_id: string;
+  name: string;
+  is_archived: boolean;
   created_at: string;
 }
 
@@ -37,6 +60,10 @@ export interface Worker {
   daily_wage: number;
   is_active: boolean;
   created_at: string;
+  labour_category_id?: string | null;
+  opening_balance?: number;
+  opening_balance_direction?: "we_owe" | "worker_owes";
+  opening_balance_date?: string | null;
 }
 
 export interface WorkerFarmAssignment {
@@ -52,6 +79,7 @@ export interface Attendance {
   date: string;
   status: AttendanceStatus;
   created_at: string;
+  wage_rate?: number | null;
 }
 
 export interface Advance {
@@ -86,6 +114,24 @@ export interface Income {
   created_at: string;
 }
 
+export interface Account {
+  id: string;
+  owner_id: string;
+  name: string;
+  opening_balance: number;
+  opening_date: string;
+  is_archived: boolean;
+  is_legacy_unassigned?: boolean;
+}
+
+export interface FinancialCategory {
+  id: string;
+  owner_id: string;
+  kind: "income" | "expense";
+  name: string;
+  is_archived: boolean;
+}
+
 export interface WorkerWithFarms extends Worker {
   farms: Farm[];
 }
@@ -101,9 +147,7 @@ export interface SettlementSummary {
 
 export type OfflineActionType =
   | "attendance"
-  | "advance"
-  | "expense"
-  | "income"
+  | "fertiliser"
   | "farm"
   | "worker"
   | "worker_farm_assignment";
@@ -115,4 +159,8 @@ export interface OfflineQueueItem {
   payload: Record<string, unknown>;
   createdAt: number;
   retries: number;
+  operationId?: string;
+  userId?: string;
+  businessId?: string;
+  quarantined?: boolean;
 }

@@ -7,7 +7,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { createIncome } from "@/lib/actions/income";
-import { enqueueOfflineAction } from "@/lib/offline/db";
 import { useOfflineStore } from "@/lib/offline/store";
 import { toISODate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -73,15 +72,10 @@ export function IncomeFormSheet({
     };
 
     if (!isOnline) {
-      await enqueueOfflineAction({
-        id: crypto.randomUUID(),
-        type: "income",
-        action: "create",
-        payload,
-      });
-    } else {
-      await createIncome(payload);
+      setLoading(false);
+      return;
     }
+    await createIncome(payload);
 
     setLoading(false);
     reset();

@@ -1,51 +1,45 @@
 # Farm Book
 
-Mobile-first web app for Gujarati farm owners to manage farms, worker attendance, advances, monthly settlement, and expenses/income.
+Mobile-first PWA for Gujarati farm owners: farms, labour, attendance, payroll, accounts, fertiliser diary.
 
-## Tech Stack
+## Stack
 
-- Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui
-- Supabase (Auth, PostgreSQL, Storage)
-- next-intl (Gujarati + English)
-- next-pwa + IndexedDB offline queue
+Next.js 14, TypeScript, Tailwind, Supabase Auth/Postgres/Storage, next-intl (gu/en), IndexedDB offline queue.
 
 ## Setup
 
-### 1. Install dependencies
-
 ```bash
 npm install
+cp .env.example .env.local
+# fill Supabase URL, anon key, SITE_URL, WORKER_DATA_ENCRYPTION_KEY
 ```
 
-### 2. Configure Supabase
+### Database
 
-1. Create a project at [supabase.com](https://supabase.com)
-2. Run `supabase/schema.sql` in the SQL Editor
-3. Enable Phone Auth in Authentication → Providers
-4. Create storage buckets: `worker-photos`, `receipt-photos` (public)
-5. Copy `.env.example` to `.env.local` and add your keys:
+1. Run [`supabase/schema.sql`](supabase/schema.sql) for a fresh project.
+2. Run migrations in order under [`supabase/migrations/`](supabase/migrations/).
+3. Follow [`docs/AUTH_CUTOVER.md`](docs/AUTH_CUTOVER.md) for Auth URLs, SMTP, buckets.
+4. See [`docs/MIGRATION.md`](docs/MIGRATION.md) for upgrades.
 
-```
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-```
-
-### 3. Run development server
+### Develop
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+### Verify
 
-## Project Structure
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
-See `Agents.md` for full conventions and `Design.md` for UI rules.
+## Auth
 
-## PWA Icons
+Email/password signup and login. Device PIN is optional and stored locally per user. Roles: Owner, Manager, Accountant via `memberships`.
 
-Place 192×192 and 512×512 PNG icons at:
-- `public/icons/icon-192.png`
-- `public/icons/icon-512.png`
+## Offline
 
-Or use the SVG at `public/icons/icon.svg` as a source.
+Attendance (and fertiliser drafts when queued) sync via IndexedDB scoped to the signed-in user/business. Money, bank, and private docs require online.

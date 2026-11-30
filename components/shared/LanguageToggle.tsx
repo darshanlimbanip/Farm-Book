@@ -1,7 +1,8 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { updateOwnerLanguage } from "@/lib/actions/auth";
+import { setLocale, updateOwnerLanguage } from "@/lib/actions/auth";
+import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/lib/types";
 
@@ -11,7 +12,15 @@ export function LanguageToggle() {
 
   const switchLocale = async (newLocale: Locale) => {
     if (newLocale === locale) return;
-    await updateOwnerLanguage(newLocale);
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      await updateOwnerLanguage(newLocale);
+    } else {
+      await setLocale(newLocale);
+    }
     window.location.reload();
   };
 

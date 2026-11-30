@@ -11,7 +11,6 @@ import { ExpenseFormSheet } from "@/components/expenses/ExpenseFormSheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { deleteExpense } from "@/lib/actions/expenses";
-import { enqueueOfflineAction } from "@/lib/offline/db";
 import { useOfflineStore } from "@/lib/offline/store";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Plus, Trash2 } from "lucide-react";
@@ -42,16 +41,8 @@ export function ExpensesClient({
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const handleDelete = async (id: string) => {
-    if (!isOnline) {
-      await enqueueOfflineAction({
-        id: crypto.randomUUID(),
-        type: "expense",
-        action: "delete",
-        payload: { id },
-      });
-    } else {
-      await deleteExpense(id);
-    }
+    if (!isOnline) return;
+    await deleteExpense(id);
     setDeleteId(null);
     router.refresh();
   };

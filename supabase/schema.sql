@@ -7,12 +7,16 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- Owners table (linked to auth.users)
 CREATE TABLE owners (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  phone TEXT NOT NULL,
+  phone TEXT,
+  email TEXT,
   name TEXT,
   preferred_language TEXT NOT NULL DEFAULT 'gu' CHECK (preferred_language IN ('gu', 'en')),
   pin_hash TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- After schema.sql, run supabase/migrations/001–004 for memberships,
+-- labour categories, accounts/transactions, and fertiliser.
 
 -- Farms
 CREATE TABLE farms (

@@ -1,4 +1,4 @@
-import { BottomNav } from "@/components/shared/BottomNav";
+import { BottomNav, DesktopSidebar } from "@/components/shared/AppNav";
 import { PinLockProvider } from "@/components/shared/PinLock";
 
 export default function DashboardLayout({
@@ -8,10 +8,11 @@ export default function DashboardLayout({
 }) {
   return (
     <PinLockProvider>
-      <div className="min-h-screen bg-background pb-20">
-        {children}
-        <BottomNav />
+      <div className="min-h-screen bg-background flex">
+        <DesktopSidebar />
+        <div className="flex-1 min-w-0 pb-20 lg:pb-0">{children}</div>
       </div>
+      <BottomNav />
     </PinLockProvider>
   );
 }

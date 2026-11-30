@@ -7,7 +7,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { createExpense } from "@/lib/actions/expenses";
-import { enqueueOfflineAction } from "@/lib/offline/db";
 import { useOfflineStore } from "@/lib/offline/store";
 import { toISODate, compressImage } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -86,15 +85,10 @@ export function ExpenseFormSheet({
     };
 
     if (!isOnline) {
-      await enqueueOfflineAction({
-        id: crypto.randomUUID(),
-        type: "expense",
-        action: "create",
-        payload,
-      });
-    } else {
-      await createExpense(payload);
+      setLoading(false);
+      return;
     }
+    await createExpense(payload);
 
     setLoading(false);
     reset();

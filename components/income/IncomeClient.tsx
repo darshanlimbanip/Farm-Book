@@ -11,7 +11,6 @@ import { IncomeFormSheet } from "@/components/income/IncomeFormSheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { deleteIncome } from "@/lib/actions/income";
-import { enqueueOfflineAction } from "@/lib/offline/db";
 import { useOfflineStore } from "@/lib/offline/store";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Plus, Trash2 } from "lucide-react";
@@ -41,16 +40,8 @@ export function IncomeClient({
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const handleDelete = async (id: string) => {
-    if (!isOnline) {
-      await enqueueOfflineAction({
-        id: crypto.randomUUID(),
-        type: "income",
-        action: "delete",
-        payload: { id },
-      });
-    } else {
-      await deleteIncome(id);
-    }
+    if (!isOnline) return;
+    await deleteIncome(id);
     setDeleteId(null);
     router.refresh();
   };

@@ -12,7 +12,13 @@ export async function createClient() {
         getAll() {
           return cookieStore.getAll();
         },
-        setAll(cookiesToSet: { name: string; value: string; options?: Record<string, unknown> }[]) {
+        setAll(
+          cookiesToSet: {
+            name: string;
+            value: string;
+            options?: Record<string, unknown>;
+          }[]
+        ) {
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
               cookieStore.set(name, value, options)
@@ -26,18 +32,8 @@ export async function createClient() {
   );
 }
 
+/** Business record for active membership — prefer requireSession */
 export async function getOwner() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const { data: owner } = await supabase
-    .from("owners")
-    .select("*")
-    .eq("id", user.id)
-    .single();
-
-  return owner;
+  const { getOwner: getOwnerFromSession } = await import("@/lib/auth/session");
+  return getOwnerFromSession();
 }

@@ -1,51 +1,37 @@
 "use server";
 
-import { createClient, getOwner } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
+import { requireSession } from "@/lib/auth/session";
 import { computeSettlement } from "@/lib/settlement";
 import { getMonthRange } from "@/lib/utils";
 import type { SettlementSummary } from "@/lib/types";
+import { getWorkerStatement, getWorkerOutstanding } from "@/lib/actions/payroll";
 
 export async function getSettlementForWorker(
   workerId: string,
   year: number,
   month: number
 ) {
+  await requireSession("payroll");
+  const statement = await getWorkerStatement(workerId, year, month);
   const supabase = await createClient();
-  const { start, end } = getMonthRange(year, month);
-
   const { data: worker } = await supabase
     .from("workers")
     .select("*")
     .eq("id", workerId)
     .single();
-
   if (!worker) return null;
-
-  const { data: attendance } = await supabase
-    .from("attendance")
-    .select("*")
-    .eq("worker_id", workerId)
-    .gte("date", start)
-    .lte("date", end);
-
-  const { data: advances } = await supabase
-    .from("advances")
-    .select("*")
-    .eq("worker_id", workerId)
-    .gte("date", start)
-    .lte("date", end);
-
-  const settlement = computeSettlement(
-    attendance ?? [],
-    advances ?? [],
-    Number(worker.daily_wage)
-  );
 
   return {
     worker,
-    attendance: attendance ?? [],
-    advances: advances ?? [],
-    ...settlement,
+    attendance: [],
+    advances: statement.advances,
+    daysWorked: statement.daysWorked,
+    gross: statement.earnings,
+    advancesTotal: statement.advancesTotal,
+    balanceDue: statement.closingDue,
+    broughtForward: statement.broughtForward,
+    payoutsTotal: statement.payoutsTotal,
   };
 }
 
@@ -53,49 +39,46 @@ export async function getAllSettlements(
   year: number,
   month: number
 ): Promise<SettlementSummary[]> {
+  const ctx = await requireSession("payroll");
   const supabase = await createClient();
-  const owner = await getOwner();
-  if (!owner) return [];
-
   const { start, end } = getMonthRange(year, month);
 
   const { data: workers } = await supabase
     .from("workers")
     .select("*")
-    .eq("owner_id", owner.id)
-    .eq("is_active", true);
+    .eq("owner_id", ctx.businessId);
 
   if (!workers) return [];
 
   const summaries: SettlementSummary[] = [];
-
   for (const worker of workers) {
-    const { data: attendance } = await supabase
-      .from("attendance")
-      .select("*")
-      .eq("worker_id", worker.id)
-      .gte("date", start)
-      .lte("date", end);
-
-    const { data: advances } = await supabase
-      .from("advances")
-      .select("*")
-      .eq("worker_id", worker.id)
-      .gte("date", start)
-      .lte("date", end);
-
-    const settlement = computeSettlement(
-      attendance ?? [],
-      advances ?? [],
-      Number(worker.daily_wage)
-    );
-
+    const statement = await getWorkerStatement(worker.id, year, month);
     summaries.push({
       workerId: worker.id,
       workerName: worker.name,
-      ...settlement,
+      daysWorked: statement.daysWorked,
+      gross: statement.earnings,
+      advancesTotal: statement.advancesTotal,
+      balanceDue: statement.closingDue,
     });
+    void start;
+    void end;
   }
 
   return summaries.sort((a, b) => b.balanceDue - a.balanceDue);
+}
+
+export async function getWagesOutstandingTotal(): Promise<number> {
+  const ctx = await requireSession("dashboard");
+  const supabase = await createClient();
+  const { data: workers } = await supabase
+    .from("workers")
+    .select("id")
+    .eq("owner_id", ctx.businessId)
+    .eq("is_active", true);
+  let total = 0;
+  for (const w of workers ?? []) {
+    total += await getWorkerOutstanding(w.id);
+  }
+  return total;
 }

@@ -177,6 +177,12 @@ CREATE POLICY "Owners can manage own expenses"
 CREATE POLICY "Owners can manage own income"
   ON income FOR ALL USING (auth.uid() = owner_id);
 
+-- API role grants (required for PostgREST / anon & authenticated clients)
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO anon, authenticated, service_role;
+
 -- Storage buckets (run separately in Supabase dashboard or via API)
 -- INSERT INTO storage.buckets (id, name, public) VALUES ('worker-photos', 'worker-photos', true);
 -- INSERT INTO storage.buckets (id, name, public) VALUES ('receipt-photos', 'receipt-photos', true);

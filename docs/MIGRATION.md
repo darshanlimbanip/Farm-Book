@@ -4,8 +4,10 @@
 
 1. Create Supabase project.
 2. Run `supabase/schema.sql` (baseline tables).
-3. Run migrations `001` → `004` in `supabase/migrations/`.
+3. Run migrations `001` → `005` in `supabase/migrations/`.
 4. Create storage buckets listed in `AUTH_CUTOVER.md`.
+
+If login shows **permission denied for table owners**, run `005_grants.sql` alone in the SQL Editor.
 
 ## Existing project upgrade
 

@@ -6,6 +6,7 @@ import { BigNumberStat } from "@/components/shared/BigNumberStat";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { requireSession } from "@/lib/auth/session";
 import { getMonthExpenseTotal } from "@/lib/actions/expenses";
 import { getMonthIncomeTotal } from "@/lib/actions/income";
 import {
@@ -18,7 +19,20 @@ import { getLastFertiliser } from "@/lib/actions/fertiliser";
 import { formatCurrency, toISODate, formatDate } from "@/lib/utils";
 import { CalendarCheck, Plus, FlaskConical } from "lucide-react";
 
+function isNextRedirect(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "digest" in error &&
+    typeof (error as { digest: unknown }).digest === "string" &&
+    (error as { digest: string }).digest.startsWith("NEXT_REDIRECT")
+  );
+}
+
 async function HomeContent() {
+  // Resolve membership first — missing migrations used to 500 here via requireSession throw
+  await requireSession("dashboard");
+
   const t = await getTranslations("home");
   const locale = await getLocale();
   const now = new Date();
@@ -26,15 +40,8 @@ async function HomeContent() {
   const month = now.getMonth() + 1;
   const today = toISODate(now);
 
-  const [
-    expenses,
-    income,
-    settlements,
-    wagesOutstanding,
-    workers,
-    attendance,
-    lastFert,
-  ] = await Promise.all([
+  // Isolate failures so one missing table (e.g. fertiliser) cannot 500 the home page
+  const settled = await Promise.allSettled([
     getMonthExpenseTotal(year, month),
     getMonthIncomeTotal(year, month),
     getAllSettlements(year, month),
@@ -43,6 +50,31 @@ async function HomeContent() {
     getAttendanceForDate(today),
     getLastFertiliser(),
   ]);
+
+  const value = <T,>(i: number, fallback: T): T => {
+    const r = settled[i];
+    if (r.status === "fulfilled") return r.value as T;
+    if (isNextRedirect(r.reason)) throw r.reason;
+    console.error("[home]", r.reason);
+    return fallback;
+  };
+
+  const expenses = value(0, 0);
+  const income = value(1, 0);
+  const settlements = value(
+    2,
+    [] as Awaited<ReturnType<typeof getAllSettlements>>
+  );
+  const wagesOutstanding = value(3, 0);
+  const workers = value(4, [] as Awaited<ReturnType<typeof getWorkers>>);
+  const attendance = value(
+    5,
+    [] as Awaited<ReturnType<typeof getAttendanceForDate>>
+  );
+  const lastFert = value(
+    6,
+    null as Awaited<ReturnType<typeof getLastFertiliser>>
+  );
 
   const net = income - expenses;
   const marked = attendance.length;

@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { MembershipRole } from "@/lib/auth/roles";
 import { can, type Permission } from "@/lib/auth/roles";
@@ -21,7 +22,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data: membership } = await supabase
+  const { data: membership, error: membershipError } = await supabase
     .from("memberships")
     .select("business_id, role, status")
     .eq("user_id", user.id)
@@ -30,15 +31,16 @@ export async function getSessionContext(): Promise<SessionContext | null> {
     .limit(1)
     .maybeSingle();
 
-  if (!membership) return null;
+  // Table missing / RLS / migrations not applied → treat as no session
+  if (membershipError || !membership) return null;
 
-  const { data: business } = await supabase
+  const { data: business, error: businessError } = await supabase
     .from("owners")
     .select("id, name, preferred_language")
     .eq("id", membership.business_id)
-    .single();
+    .maybeSingle();
 
-  if (!business) return null;
+  if (businessError || !business) return null;
 
   return {
     userId: user.id,
@@ -50,13 +52,50 @@ export async function getSessionContext(): Promise<SessionContext | null> {
   };
 }
 
+/**
+ * Ensures an active business membership exists. Call after auth when
+ * getSessionContext() is null (e.g. first login before migrations were clear).
+ */
+export async function ensureSessionContext(): Promise<SessionContext | null> {
+  let ctx = await getSessionContext();
+  if (ctx) return ctx;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const meta = user.user_metadata as {
+    name?: string;
+    preferred_language?: Locale;
+  };
+  const { ensureBusinessForUser } = await import("@/lib/actions/auth");
+  const setup = await ensureBusinessForUser(
+    user.id,
+    user.email ?? "",
+    meta.name ?? "Owner",
+    meta.preferred_language ?? "gu"
+  );
+  if (setup.error) {
+    console.error("[ensureSessionContext]", setup.error);
+    return null;
+  }
+
+  ctx = await getSessionContext();
+  return ctx;
+}
+
 export async function requireSession(
   permission?: Permission
 ): Promise<SessionContext> {
-  const ctx = await getSessionContext();
-  if (!ctx) throw new Error("Not authenticated");
+  const ctx = await ensureSessionContext();
+  if (!ctx) {
+    // Prefer redirect over throw so Server Components don't show a 500
+    redirect("/login?error=setup");
+  }
   if (permission && !can(ctx.role, permission)) {
-    throw new Error("Forbidden");
+    redirect("/?error=forbidden");
   }
   return ctx;
 }

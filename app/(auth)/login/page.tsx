@@ -17,12 +17,17 @@ export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
+  const setupError = searchParams.get("error") === "setup";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(
+    setupError
+      ? "Business setup incomplete. In Supabase SQL Editor run schema.sql, then migrations 001–004, then log in again."
+      : ""
+  );
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

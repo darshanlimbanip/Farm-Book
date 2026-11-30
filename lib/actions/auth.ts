@@ -68,15 +68,26 @@ export async function signIn(data: {
     name?: string;
     preferred_language?: Locale;
   };
-  await ensureBusinessForUser(
+  const setup = await ensureBusinessForUser(
     authData.user.id,
     authData.user.email ?? data.email,
     meta.name ?? "Owner",
     meta.preferred_language ?? "gu"
   );
+  if (setup.error) {
+    return {
+      error: `Logged in, but business setup failed: ${setup.error}. Run supabase/schema.sql then migrations 001–004 in the SQL Editor.`,
+    };
+  }
 
   const ctx = await getSessionContext();
-  if (ctx) await setLocale(ctx.preferredLanguage);
+  if (!ctx) {
+    return {
+      error:
+        "Logged in, but no business membership was found. Run schema.sql and migrations 001–004 in Supabase, then try again.",
+    };
+  }
+  await setLocale(ctx.preferredLanguage);
 
   return { success: true };
 }

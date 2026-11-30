@@ -19,8 +19,18 @@ export async function getWorkers(includeInactive = false) {
     .eq("owner_id", ctx.businessId)
     .order("created_at", { ascending: false });
   if (!includeInactive) query = query.eq("is_active", true);
-  const { data } = await query;
-  return data ?? [];
+  const { data, error } = await query;
+  if (!error) return data ?? [];
+
+  // Fallback if labour_categories / assignments relations are not migrated yet
+  let fallback = supabase
+    .from("workers")
+    .select("*")
+    .eq("owner_id", ctx.businessId)
+    .order("created_at", { ascending: false });
+  if (!includeInactive) fallback = fallback.eq("is_active", true);
+  const { data: plain } = await fallback;
+  return plain ?? [];
 }
 
 export async function getWorker(id: string) {
